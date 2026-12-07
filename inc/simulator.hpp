@@ -1,5 +1,7 @@
 #pragma once
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "parser.hpp"
 #include "cpu.hpp"
@@ -100,6 +102,55 @@ public:
             std::cerr << "Loader Error: " << e.what() << std::endl;
             return 1;
         }
+    }
+
+    void init_stack(const std::vector<std::string>& guest_argv) {
+        constexpr uint32_t stack_top = 0x80000000;
+        constexpr uint32_t stack_size = 1024 * 1024;
+        constexpr uint32_t stack_base = stack_top - stack_size;
+        constexpr uint32_t stack_alignment = 16;
+        constexpr uint32_t word_size = sizeof(uint32_t);
+
+        if (guest_argv.size() > stack_size / word_size - 2) {
+            throw std::runtime_error("Too many guest arguments for the stack");
+        }
+
+        size_t used = (guest_argv.size() + 2) * word_size;
+        for (const auto& arg : guest_argv) {
+            if (arg.size() >= stack_size - used) {
+                throw std::runtime_error("Guest arguments exceed the stack size");
+            }
+            used += arg.size() + 1;
+        }
+
+        mem_->add_segment(Parser::SegmentInfo{
+            .vaddr = stack_base,
+            .memsz = stack_size,
+            .filesz = 0,
+            .data = {},
+            .r = true,
+            .w = true,
+            .x = false,
+        });
+
+        const uint32_t sp = (stack_top - static_cast<uint32_t>(used)) & ~(stack_alignment - 1);
+        mem_->write32(sp, static_cast<uint32_t>(guest_argv.size()));
+
+        uint32_t slot = sp + word_size;
+        uint32_t cursor = stack_top;
+        for (const auto& arg : guest_argv) {
+            cursor -= static_cast<uint32_t>(arg.size() + 1);
+            mem_->write32(slot, cursor);
+            slot += word_size;
+
+            for (size_t i = 0; i < arg.size(); ++i) {
+                mem_->write8(cursor + i, static_cast<uint8_t>(arg[i]));
+            }
+            mem_->write8(cursor + arg.size(), 0);
+        }
+
+        mem_->write32(slot, 0);
+        cpu_->write_reg(Reg::sp, sp);
     }
 
     void execute_instr(const Instruction &instruction) {

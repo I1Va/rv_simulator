@@ -51,6 +51,8 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
+        sim.init_stack({config.elf_path});
+
         if (!config.init_state_path.empty()) {
             if (sim.load_initial_state(config.init_state_path) != 0) {
                 std::cerr << "Error: Failed to load initial state from " << config.init_state_path << "\n";
