@@ -80,9 +80,9 @@ public:
         try {
             Instruction instruction = decode32(instr_bits);
             if (!config_.logs_disabled) {
-                std::cout << "----------------\n";
-                std::cout << "IN: \n";
-                std::cout << "0x" << std::hex << std::setw(8) << std::setfill('0') << addr << ":  "
+                std::cerr << "----------------\n";
+                std::cerr << "IN: \n";
+                std::cerr << "0x" << std::hex << std::setw(8) << std::setfill('0') << addr << ":  "
                         << std::setw(8) << instr_bits << "      " 
                         << std::left << std::setw(24) << std::setfill(' ') << get_instr_name(instruction) 
                         << get_instr_operands(instruction) << "\n\n";

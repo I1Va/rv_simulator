@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <vector>
 #include "simulator.hpp"
 #include "CLI11.hpp"
 
@@ -19,11 +20,17 @@ std::string get_config_str(rv::Config &config) {
 
 int main(int argc, char* argv[]) {
     rv::Config config;
+    std::vector<std::string> guest_args;
+    bool trace = false;
+    bool disable_logs = false;
     CLI::App app{"RISC-V RV32I Simulator"};
+    app.positionals_at_end();
+    app.footer("Place simulator options before the ELF path. All arguments after the ELF path are passed to the guest.");
 
     app.add_option("elf", config.elf_path, "Path to the target ELF binary")
        ->required()
        ->check(CLI::ExistingFile);
+    app.add_option("args", guest_args, "Arguments for the guest program");
 
     app.add_option("--isa", config.isa, "Set ISA model (default: rv32i)");
 
@@ -36,13 +43,16 @@ int main(int argc, char* argv[]) {
     app.add_option("--final_state,-f", config.final_state_path, "Path to final PC and registers file");
 
     app.add_flag("--interactive", config.interactive, "Enable interactive mode");
-    app.add_flag("--disable-logs", config.logs_disabled, "Disable logs");
+    app.add_flag("--trace", trace, "Enable instruction tracing on stderr");
+    app.add_flag("--disable-logs", disable_logs, "Disable logs");
 
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError &e) {
         return app.exit(e);
     }
+
+    config.logs_disabled = disable_logs || !(trace || config.interactive);
 
     try {
         rv::Simulator sim(config);
@@ -51,7 +61,8 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
-        sim.init_stack({config.elf_path});
+        guest_args.insert(guest_args.begin(), config.elf_path);
+        sim.init_stack(guest_args);
 
         if (!config.init_state_path.empty()) {
             if (sim.load_initial_state(config.init_state_path) != 0) {
@@ -60,12 +71,11 @@ int main(int argc, char* argv[]) {
             }
 
             if (!config.logs_disabled)
-            std::cout << "Initial state loaded from: " << config.init_state_path << "\n";
+                std::cerr << "Initial state loaded from: " << config.init_state_path << "\n";
         }
 
         if (!config.logs_disabled) {
-            std::cout << "Starting simulation: \n";
-            std::cout << get_config_str(config) << "\n";
+            std::cerr << "Starting simulation: \n" << get_config_str(config) << "\n";
         }   
         
         if (config.interactive) {
@@ -84,11 +94,9 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
         }
-    
+        return static_cast<int>(sim.exit_status().value_or(0) & 0xffu);
     } catch (const std::exception& e) {
-        std::cerr << "Simulator creation failed: " << e.what() << "\n";
+        std::cerr << "Simulator error: " << e.what() << "\n";
         return 1;
     }
-
-    return 0;
 }

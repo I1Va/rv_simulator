@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <optional>
 
 #include "memory.hpp"
 #include "decoder.hpp"
@@ -39,6 +40,7 @@ public:
     virtual void execute(const Instruction &i, IMEM &m) = 0;
     virtual Instruction fetch_and_decode(uint64_t addr, IMEM &mem) const = 0;
     virtual bool is_running() const = 0;
+    virtual std::optional<uint32_t> exit_status() const = 0;
     virtual ~ICPU() = default;
 };
 
@@ -48,7 +50,7 @@ class CPU_RV32I : public ICPU {
     uint32_t pc_;
     std::vector<uint32_t> regs_;
     std::unique_ptr<IDecoder> decoder_;
-    bool is_running_ = true;
+    std::optional<uint32_t> exit_status_;
 
     uint8_t buffer_[BUFSIZ] = {};
 
@@ -86,29 +88,30 @@ public:
         regs_[idx] = static_cast<uint32_t>(val);
     }
 
-    bool is_running() const override { return is_running_; }
+    bool is_running() const override { return !exit_status_.has_value(); }
+    std::optional<uint32_t> exit_status() const override { return exit_status_; }
 
     void dump() const override {
-        std::cout << " pc       " 
+        std::cerr << " pc       "
                 << std::hex << std::setw(8) << std::setfill('0') << pc_ 
                 << std::dec << "\n";
 
         for (int i = 0; i < 32; ++i) {
             std::string abi = "x" + std::to_string(i) + "/" + reg_names[i];
             
-            std::cout << " ";
+            std::cerr << " ";
 
-            std::cout << std::left << std::setw(8) << std::setfill(' ') << abi << " ";
+            std::cerr << std::left << std::setw(8) << std::setfill(' ') << abi << " ";
             
-            std::cout << std::right << std::hex << std::setw(8) << std::setfill('0') << regs_[i];
+            std::cerr << std::right << std::hex << std::setw(8) << std::setfill('0') << regs_[i];
 
             if ((i + 1) % 4 == 0) {
-                std::cout << "\n";
+                std::cerr << "\n";
             } else {
-                std::cout << " ";
+                std::cerr << " ";
             }
         }
-        std::cout << std::dec << std::setfill(' ');
+        std::cerr << std::dec << std::setfill(' ');
     }
 
     void execute(const Instruction &i, IMEM &m) override {
@@ -384,9 +387,9 @@ private:
     }
 
     void handle_exit() {
+        exit_status_ = static_cast<uint32_t>(read_reg(Reg::a0));
         if (!config_.logs_disabled)
-        std::cout << "[SIMULATOR] Program exited with status code: " << (int64_t) read_reg(Reg::a0) << "\n";
-        is_running_ = false;
+            std::cerr << "[SIMULATOR] Program exited with status code: " << *exit_status_ << "\n";
     }           
 };
 

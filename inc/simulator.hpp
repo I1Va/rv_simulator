@@ -1,5 +1,7 @@
 #pragma once
+#include <format>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -165,7 +167,7 @@ public:
     ) { mem_->add_segment(segment_info); }
 
     void run(const size_t steps) {
-        for (size_t i = 0; i < steps; i++) {
+        for (size_t i = 0; i < steps && cpu_->is_running(); i++) {
             step();
         }
     }
@@ -178,32 +180,23 @@ public:
 
     void step() {
         if (!cpu_->is_running()) {
-            if (!config_.logs_disabled) std::cout << "[SIMULATOR] no program is running\n";
             return;
         }
-    
-        try {
-            Instruction instruction = cpu_->fetch_and_decode(cpu_->pc(), *mem_.get()); 
-            if (!config_.logs_disabled) cpu_dump();
-            cpu_->execute(instruction, *mem_.get());
-        } 
-        catch (const rv::IllegalInstruction32PC& e) {
-            std::cerr << "[CPU ERROR] " << e.what() << std::endl;
-            return;
-        } 
-        catch (const rv::IllegalInstruction32& e) {
-            std::cerr << "[DECODE ERROR] " << e.what() << " at PC: 0x" 
-                    << std::hex << cpu_->pc() << std::endl;
-            return;
-        } 
-        catch (const rv::MemoryException& e) {
-            std::cerr << "[MEM ERROR] " << e.what() << std::endl;
-            return;
-        } 
 
-        catch (...) {
-            throw; 
-        }
+        const auto address = cpu_->pc();
+        try {
+            Instruction instruction = cpu_->fetch_and_decode(address, *mem_);
+            if (!config_.logs_disabled) cpu_dump();
+            cpu_->execute(instruction, *mem_);
+        } catch (const IllegalInstruction32PC&) {
+            throw;
+        } catch (const std::runtime_error& e) {
+            throw std::runtime_error(std::format("Execution failed at PC 0x{:08x}: {}", address, e.what()));
+        } 
+    }
+
+    std::optional<uint32_t> exit_status() const {
+        return cpu_->exit_status();
     }
 
     uint64_t pc() {
@@ -249,9 +242,13 @@ public:
                         << "  q           Quit\n";
             } 
             else if (line[0] == 's') {
-                int steps = 1;
-                if (line.size() > 2) steps = std::stoi(line.substr(2));
-                run(steps);
+                try {
+                    int steps = 1;
+                    if (line.size() > 2) steps = std::stoi(line.substr(2));
+                    run(steps);
+                } catch (const std::exception& e) {
+                    std::cerr << "Simulator error: " << e.what() << '\n';
+                }
             } 
             else if (line == "r") {
                 cpu_dump();

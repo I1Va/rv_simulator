@@ -31,7 +31,7 @@ cmake --build build
 
 #### 3. Launch the Simulator
 
-Run an ELF file by specifying its path.
+Run an ELF file with `rv_simulator [options] <elf> [args...]`. Put simulator options before the ELF path. Every argument after the path is passed to the guest.
 
 ```bash
 # Execute 10 instructions of the sum.elf example
@@ -107,6 +107,8 @@ Snippy also supports **`--trace-log=<file>`** for its own execution-log redirect
 | --- | --- |
 | `-s, --steps <n>` | Number of instructions to execute before stopping. |
 | `--interactive` | Enter interactive mode (REPL). |
+| `--trace` | Enable execution tracing on stderr. |
+| `--disable-logs` | Disable simulator logs, including in interactive mode. |
 | `-i, --init_state <path>` | Load initial PC and registers from a hex state file. |
 | `-f, --final_state <path>` | Save machine state to a file after simulation finishes. |
 | `--isa=<model>` | Set the ISA model (default: `rv32i`). |

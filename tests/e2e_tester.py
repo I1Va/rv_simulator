@@ -6,7 +6,7 @@ import glob
 def run_program(program_path, input_file, flags, output_file):
     try:
         result = subprocess.run(
-            [program_path, input_file] + flags, 
+            [program_path, *flags, input_file],
             input="",
             text=True,
             capture_output=True,
