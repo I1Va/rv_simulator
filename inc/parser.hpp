@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <iomanip>
+#include <algorithm>
 
 namespace rv 
 {
@@ -99,11 +100,20 @@ public:
     const std::vector<SegmentInfo>& get_segments() const { return segments_; }
 
     void dump() const {
+        constexpr unsigned address_heading_width = 12;
+        constexpr unsigned size_heading_width = 10;
+        constexpr unsigned flags_heading_width = 8;
+        constexpr unsigned address_column_width = 8;
+        constexpr unsigned size_and_flags_column_width = 6;
+        constexpr unsigned section_column_width = 20;
+        constexpr unsigned byte_column_width = 2;
+        constexpr size_t preview_byte_limit = 4;
+
         std::cout << "\n=== ELF Parser Dump ===" << std::endl;
-        std::cout << std::left << std::setw(12) << "VirtAddr" 
-                  << std::setw(10) << "MemSize" 
-                  << std::setw(8) << "Flags" 
-                  << std::setw(20) << "Mapped Sections"
+        std::cout << std::left << std::setw(address_heading_width) << "VirtAddr"
+                  << std::setw(size_heading_width) << "MemSize"
+                  << std::setw(flags_heading_width) << "Flags"
+                  << std::setw(section_column_width) << "Mapped Sections"
                   << "Data Preview" << std::endl;
         std::cout << "-----------------------------------------------------------------------" << std::endl;
 
@@ -119,17 +129,17 @@ public:
             flags += (seg.w ? "W" : "-");
             flags += (seg.x ? "X" : "-");
 
-            std::cout << "0x" << std::hex << std::setw(8) << std::setfill('0') << seg.vaddr << "  "
-                      << "0x" << std::setw(6) << std::setfill('0') << seg.memsz << "  "
-                      << std::setw(6) << std::setfill(' ') << flags << "  "
-                      << std::setw(20) << contained_sections
-                      << std::hex 
-                      << std::setw(2) << static_cast<int>(seg.data[0]) << " " 
-                      << std::setw(2) << static_cast<int>(seg.data[1]) << " "
-                      << std::setw(2) << static_cast<int>(seg.data[2]) << " "
-                      << std::setw(2) << static_cast<int>(seg.data[3])
-                      << "..." 
-                      << std::dec << std::endl;
+            std::cout << "0x" << std::hex << std::setw(address_column_width) << std::setfill('0') << seg.vaddr << "  "
+                      << "0x" << std::setw(size_and_flags_column_width) << std::setfill('0') << seg.memsz << "  "
+                      << std::setw(size_and_flags_column_width) << std::setfill(' ') << flags << "  "
+                      << std::setw(section_column_width) << contained_sections
+                      << std::hex;
+            const size_t preview_size = std::min(seg.data.size(), preview_byte_limit);
+            for (size_t byte = 0; byte < preview_size; ++byte) {
+                if (byte != 0) std::cout << ' ';
+                std::cout << std::setw(byte_column_width) << static_cast<int>(seg.data[byte]);
+            }
+            std::cout << "..." << std::dec << std::endl;
         }
     }
 

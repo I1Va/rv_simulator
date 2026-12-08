@@ -91,7 +91,8 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
         }
-        return static_cast<int>(sim.exit_status().value_or(0) & 0xffu);
+        constexpr uint32_t process_exit_status_mask = rv::byte_mask;
+        return static_cast<int>(sim.exit_status().value_or(0) & process_exit_status_mask);
     } catch (const std::exception& e) {
         std::cerr << "Simulator error: " << e.what() << "\n";
         return 1;

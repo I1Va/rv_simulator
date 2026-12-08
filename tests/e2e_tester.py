@@ -3,6 +3,8 @@ import os
 import subprocess
 import glob
 
+SIMULATOR_TIMEOUT_SECONDS = 5
+
 def run_program(program_path, input_file, flags, output_file):
     try:
         result = subprocess.run(
@@ -10,7 +12,7 @@ def run_program(program_path, input_file, flags, output_file):
             input="",
             text=True,
             capture_output=True,
-            timeout=5
+            timeout=SIMULATOR_TIMEOUT_SECONDS
         )
     except subprocess.TimeoutExpired:
         return False, "TIMEOUT", ""

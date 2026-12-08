@@ -57,23 +57,26 @@ static bool instruction_trace_enabled() {
   return v[0] != '\0' && v[0] != '0';
 }
 
-static constexpr uint64_t kFallbackRomStart = 0x1000;
+static constexpr uint64_t kFallbackRomStart = rv::PAGE_SIZE;
 static constexpr uint64_t kFallbackRomSpan = 0x20000;
+static constexpr uint64_t kLastRegionStart = 0xffff0000;
+static constexpr uint64_t kMaxRegionSize = 0x10000000;
+static constexpr uint64_t kPageOffsetMask = rv::PAGE_SIZE - 1;
 
 static bool rvm_config_memory_plausible(uint64_t rom_st, uint64_t rom_sz,
                                          uint64_t ram_st, uint64_t ram_sz) {
   if (rom_sz == 0 && ram_sz == 0)
     return false;
   if (rom_sz != 0) {
-    if ((rom_st & 0xFFFu) != 0 || rom_st < kFallbackRomStart || rom_st > 0xFFFF0000u)
+    if ((rom_st & kPageOffsetMask) != 0 || rom_st < kFallbackRomStart || rom_st > kLastRegionStart)
       return false;
-    if (rom_sz < 0x1000u || rom_sz > 0x10000000u)
+    if (rom_sz < rv::PAGE_SIZE || rom_sz > kMaxRegionSize)
       return false;
   }
   if (ram_sz != 0) {
-    if ((ram_st & 0xFFFu) != 0 || ram_st > 0xFFFF0000u)
+    if ((ram_st & kPageOffsetMask) != 0 || ram_st > kLastRegionStart)
       return false;
-    if (ram_sz < 0x1000u || ram_sz > 0x10000000u)
+    if (ram_sz < rv::PAGE_SIZE || ram_sz > kMaxRegionSize)
       return false;
   }
   return true;
@@ -191,7 +194,8 @@ int rvm_executeInstr(RVMState *state) {
         state->cpu->fetch_and_decode(pc0, *state->mem);
     state->cpu->execute(instruction, *state->mem);
     if (trace) {
-      char buf[80];
+      constexpr size_t trace_buffer_size = 80;
+      char buf[trace_buffer_size];
       const int n = std::snprintf(buf, sizeof(buf),
                                  "[snippy-rv32] 0x%08" PRIx32 "  0x%08" PRIx32 "\n",
                                  pc0, word0);
@@ -234,11 +238,11 @@ RVMRegT rvm_readXReg(const RVMState *state, RVMXReg reg) {
   
   uint32_t reg_idx = static_cast<uint32_t>(reg);
   
-  if (reg_idx == 32) {
+  if (reg_idx == rv::pc_register_index) {
       return static_cast<RVMRegT>(state->cpu->pc());
   }
   
-  if (reg_idx > 31) return 0; 
+  if (reg_idx >= rv::integer_register_count) return 0;
   
   return static_cast<RVMRegT>(state->cpu->read_reg(static_cast<uint8_t>(reg_idx)));
 }
@@ -248,12 +252,12 @@ void rvm_setXReg(RVMState *state, RVMXReg reg, RVMRegT value) {
   
   uint32_t reg_idx = static_cast<uint32_t>(reg);
   
-  if (reg_idx == 32) {
+  if (reg_idx == rv::pc_register_index) {
       state->cpu->set_pc(resolveSnippetPC(state, value));
       return;
   }
   
-  if (reg_idx > 31) return;
+  if (reg_idx >= rv::integer_register_count) return;
   
   state->cpu->write_reg(static_cast<uint8_t>(reg_idx), value);
 }
@@ -280,7 +284,7 @@ void rvm_logMessage(const RVMState *state, const char *message) {
   (void)state;
   if (message == nullptr)
     return;
-  const size_t kMaxChunk = 1u << 20;
+  constexpr size_t kMaxChunk = 1u << 20;
   const size_t n = strnlen(message, kMaxChunk);
   std::vector<char> out;
   out.reserve(n + 1);

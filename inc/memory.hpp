@@ -104,6 +104,32 @@ private:
         return segment_it->second;
     }
 
+    template<class Word>
+    static Word read_little_endian(const uint8_t* bytes) {
+        Word value = 0;
+        for (size_t i = 0; i < sizeof(Word); ++i) {
+            value |= static_cast<Word>(bytes[i]) << (i * byte_bits);
+        }
+        return value;
+    }
+
+    template<class Word>
+    static void write_little_endian(uint8_t* bytes, Word value) {
+        for (size_t i = 0; i < sizeof(Word); ++i) {
+            bytes[i] = static_cast<uint8_t>(value >> (i * byte_bits));
+        }
+    }
+
+    uint32_t read_word(uint64_t addr, bool execute) {
+        const auto guest_address = static_cast<uint32_t>(addr);
+        const Segment& segment = get_seg(guest_address, true, false, execute);
+        const uint64_t offset = addr - segment.tag * alignment_;
+        if (offset + sizeof(uint32_t) > segment.data.size()) {
+            throw BoundaryFault(guest_address);
+        }
+        return read_little_endian<uint32_t>(segment.data.data() + offset);
+    }
+
     void create_page(uint32_t tag, bool r, bool w, bool x) {
         if (exist_tag(tag)) return;
         Segment segment = 
@@ -173,53 +199,21 @@ public:
     }
 
     void write32(uint64_t addr, uint32_t v) override {
-        Segment &segment = get_seg(addr, /*rwx:*/ false, true, false);
-        
-        uint64_t offset = addr - segment.tag * alignment_;
-
-        if (offset + 4 > segment.data.size()) {
+        Segment& segment = get_seg(addr, false, true, false);
+        const uint64_t offset = addr - segment.tag * alignment_;
+        if (offset + sizeof(v) > segment.data.size()) {
             throw BoundaryFault(addr);
         }
-
-        // Little-Endian Write
-        segment.data[offset + 0] = static_cast<uint8_t>(v & 0xFF);         // Byte 0 (LSB)
-        segment.data[offset + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);  // Byte 1
-        segment.data[offset + 2] = static_cast<uint8_t>((v >> 16) & 0xFF); // Byte 2
-        segment.data[offset + 3] = static_cast<uint8_t>((v >> 24) & 0xFF); // Byte 3 (MSB)
+        write_little_endian(segment.data.data() + offset, v);
     }
 
     uint32_t read32(uint64_t addr) override {
-        const Segment &segment = get_seg(static_cast<uint32_t>(addr), true, false, false);
-        
-        uint64_t offset = addr - segment.tag * alignment_;
-    
-        if (offset + 4 > segment.data.size()) {
-            throw BoundaryFault(static_cast<uint32_t>(addr));
-        }
-
-        // Reconstruct 32-bit word (Little-Endian)
-        return static_cast<uint32_t>(segment.data[offset + 0])      |
-            (static_cast<uint32_t>(segment.data[offset + 1]) << 8)  |
-            (static_cast<uint32_t>(segment.data[offset + 2]) << 16) |
-            (static_cast<uint32_t>(segment.data[offset + 3]) << 24);
+        return read_word(addr, false);
     }
 
     uint32_t read_instr32(uint64_t addr) override {
-        // Instruction fetch must require execute, like r-x segments from Snippy.
-        const Segment& segment = get_seg(static_cast<uint32_t>(addr), true, false,
-                                         true);
-        
-        uint64_t offset = addr - segment.tag * alignment_;
-        if (offset + 4 > segment.data.size()) {
-            throw BoundaryFault(static_cast<uint32_t>(addr));
-        }
-
-        // Reconstruct 32-bit word (Little-Endian)
-        return static_cast<uint32_t>(segment.data[offset + 0])      |
-            (static_cast<uint32_t>(segment.data[offset + 1]) << 8)  |
-            (static_cast<uint32_t>(segment.data[offset + 2]) << 16) |
-            (static_cast<uint32_t>(segment.data[offset + 3]) << 24);
-        }
+        return read_word(addr, true);
+    }
 
     uint8_t read8(uint64_t addr) override {
         const Segment &segment = get_seg(static_cast<uint32_t>(addr), true, false, false);
@@ -245,27 +239,26 @@ public:
         const Segment &segment = get_seg(static_cast<uint32_t>(addr), true, false, false);
         uint32_t offset = static_cast<uint32_t>(addr) - segment.tag * alignment_;
 
-        if (offset + 2 > segment.data.size()) {
+        if (offset + sizeof(uint16_t) > segment.data.size()) {
             throw BoundaryFault(addr);
         }
 
-        return static_cast<uint16_t>(segment.data[offset + 0]) |
-            static_cast<uint16_t>(segment.data[offset + 1] << 8);
+        return read_little_endian<uint16_t>(segment.data.data() + offset);
     }
 
     void write16(uint64_t addr, uint16_t v) override {
         Segment &segment = get_seg(static_cast<uint32_t>(addr), false, true, false);
         uint32_t offset = static_cast<uint32_t>(addr) - segment.tag * alignment_;
 
-        if (offset + 2 > segment.data.size()) {
+        if (offset + sizeof(uint16_t) > segment.data.size()) {
             throw BoundaryFault(addr);
         }
 
-        segment.data[offset + 0] = static_cast<uint8_t>(v & 0xFF);
-        segment.data[offset + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+        write_little_endian(segment.data.data() + offset, v);
     }
 
     void dump_segments() const {
+        constexpr size_t dump_divider_width = 65;
         std::map<uint32_t, const Segment*> sorted_segments;
         for (const auto& [tag, seg] : segments_) {
             sorted_segments[tag] = &seg;
@@ -274,7 +267,7 @@ public:
         std::cout << "\n======================== MEMORY SEGMENT DUMP ========================\n";
         std::cout << std::format("{:<12} | {:<12} | {:<6} | {:<8} | {:<10}\n", 
                                 "Start VAddr", "End VAddr", "Prot", "Tag", "Size(Hex)");
-        std::cout << std::string(65, '-') << "\n";
+        std::cout << std::string(dump_divider_width, '-') << "\n";
 
         for (const auto& [tag, seg] : sorted_segments) {
             uint32_t start_vaddr = tag * alignment_;
@@ -296,11 +289,12 @@ public:
     void dump_hex_preview(const std::vector<uint8_t>& data) const {
         if (data.empty()) return;
         std::cout << "  Preview: ";
-        size_t preview_len = std::min<size_t>(data.size(), 16);
+        constexpr size_t preview_byte_limit = 16;
+        size_t preview_len = std::min(data.size(), preview_byte_limit);
         for (size_t i = 0; i < preview_len; ++i) {
             std::cout << std::format("{:02x} ", data[i]);
         }
-        if (data.size() > 16) std::cout << "...";
+        if (data.size() > preview_byte_limit) std::cout << "...";
         std::cout << "\n\n";
     }
 };

@@ -51,15 +51,17 @@ public:
             }
         }
 
-        if (reg_idx < 33) {
-            std::cerr << "Error: State file too short. Expected 33 values, got " << values.size() << "\n";
+        constexpr unsigned state_file_entry_count = integer_register_count + 1;
+        if (reg_idx < state_file_entry_count) {
+            std::cerr << "Error: State file too short. Expected " << state_file_entry_count
+                      << " values, got " << values.size() << "\n";
             return -1;
         }
 
 
         if (write_pc) cpu_->set_pc(values[0]);
 
-        for (size_t i = 0; i < 32; ++i) {
+        for (size_t i = 0; i < integer_register_count; ++i) {
             cpu_->write_reg(i, values[i]);
         }
 
@@ -73,9 +75,9 @@ public:
             return -1;
         }
 
-        file << "0x" << std::hex << std::setw(8) << std::setfill('0') << cpu_->pc() << "\n";
-        for (size_t i = 0; i < 32; i++) {
-            file << "0x" << std::hex << std::setw(8) << std::setfill('0') << cpu_->read_reg(i) << "\n";
+        file << "0x" << std::hex << std::setw(hex_digits_per_word) << std::setfill('0') << cpu_->pc() << "\n";
+        for (size_t i = 0; i < integer_register_count; i++) {
+            file << "0x" << std::hex << std::setw(hex_digits_per_word) << std::setfill('0') << cpu_->read_reg(i) << "\n";
         }
 
         return 0;
@@ -102,16 +104,17 @@ public:
 
     void init_stack(const std::vector<std::string>& guest_argv) {
         constexpr uint32_t stack_top = 0x80000000;
-        constexpr uint32_t stack_size = 1024 * 1024;
+        constexpr uint32_t stack_size = 1u << 20;
         constexpr uint32_t stack_base = stack_top - stack_size;
         constexpr uint32_t stack_alignment = 16;
         constexpr uint32_t word_size = sizeof(uint32_t);
+        constexpr size_t argc_and_argv_terminator_words = 2;
 
-        if (guest_argv.size() > stack_size / word_size - 2) {
+        if (guest_argv.size() > stack_size / word_size - argc_and_argv_terminator_words) {
             throw std::runtime_error("Too many guest arguments for the stack");
         }
 
-        size_t used = (guest_argv.size() + 2) * word_size;
+        size_t used = (guest_argv.size() + argc_and_argv_terminator_words) * word_size;
         for (const auto& arg : guest_argv) {
             if (arg.size() >= stack_size - used) {
                 throw std::runtime_error("Guest arguments exceed the stack size");
@@ -198,8 +201,8 @@ public:
     }
     
     std::vector<uint64_t> regs() {
-        std::vector<uint64_t> regs(32);
-        for (size_t i = 0; i < 32; i++) {
+        std::vector<uint64_t> regs(integer_register_count);
+        for (size_t i = 0; i < integer_register_count; i++) {
             regs[i] = cpu_->read_reg(i);
         }
         return regs;
@@ -218,6 +221,8 @@ public:
     }
     
     void interactive_mode() {
+        constexpr size_t command_argument_offset = 2;
+        constexpr int default_step_count = 1;
         std::string line;
         if (!config_.logs_disabled) std::cout << "Interactive Mode: type 'h' for help\n";
 
@@ -237,8 +242,8 @@ public:
             } 
             else if (line[0] == 's') {
                 try {
-                    int steps = 1;
-                    if (line.size() > 2) steps = std::stoi(line.substr(2));
+                    int steps = default_step_count;
+                    if (line.size() > command_argument_offset) steps = std::stoi(line.substr(command_argument_offset));
                     run(steps);
                 } catch (const std::exception& e) {
                     std::cerr << "Simulator error: " << e.what() << '\n';
@@ -249,15 +254,15 @@ public:
             } 
             else if (line[0] == 'm') {
                 try {
-                    uint32_t addr = std::stoul(line.substr(2), nullptr, 0);
+                    uint32_t addr = std::stoul(line.substr(command_argument_offset), nullptr, 0);
                     
                     uint32_t word0 = mem_->read32(addr);
-                    uint32_t word1 = mem_->read32(addr + 4);
+                    uint32_t word1 = mem_->read32(addr + sizeof(uint32_t));
         
                     if (!config_.logs_disabled)
-                    std::cout << "0x" << std::hex << std::setw(8) << std::setfill('0') << addr << ":  "
-                            << "0x" << std::setw(8) << std::setfill('0') << word1 
-                            << std::setw(8) << std::setfill('0') << word0 
+                    std::cout << "0x" << std::hex << std::setw(hex_digits_per_word) << std::setfill('0') << addr << ":  "
+                            << "0x" << std::setw(hex_digits_per_word) << std::setfill('0') << word1
+                            << std::setw(hex_digits_per_word) << std::setfill('0') << word0
                             << std::dec << "\n";
                             
                 } catch (const std::exception& e) {
@@ -266,7 +271,7 @@ public:
             } 
             else if (line[0] == 'p') {
                 try {
-                    uint32_t addr = std::stoul(line.substr(2), nullptr, 0);
+                    uint32_t addr = std::stoul(line.substr(command_argument_offset), nullptr, 0);
                     cpu_->set_pc(addr);
                     if (!config_.logs_disabled)
                     std::cout << "PC set to: 0x" << std::hex << addr << std::dec << "\n";
