@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <cassert>
 #include <iomanip>
@@ -49,6 +50,8 @@ class CPU_RV32I : public ICPU {
 
     uint32_t pc_;
     std::vector<uint32_t> regs_;
+    [[maybe_unused]] std::array<uint32_t, 32> fp_regs_{};
+    [[maybe_unused]] uint32_t fcsr_ = 0;
     std::unique_ptr<IDecoder> decoder_;
     std::optional<uint32_t> exit_status_;
 
@@ -116,6 +119,73 @@ public:
 
     void execute(const Instruction &i, IMEM &m) override {
         switch (i.type) {
+            case InstructionType::MUL:
+                write_reg(i.rd, read_reg(i.rs1) * read_reg(i.rs2));
+                set_pc(pc() + 4);
+                break;
+
+            case InstructionType::MULH:
+            case InstructionType::MULHSU:
+            case InstructionType::MULHU:
+            case InstructionType::DIV:
+            case InstructionType::DIVU:
+            case InstructionType::REM:
+            case InstructionType::REMU:
+
+            case InstructionType::ANDN:
+            case InstructionType::ORN:
+            case InstructionType::XNOR:
+            case InstructionType::CLZ:
+            case InstructionType::CTZ:
+            case InstructionType::CPOP:
+            case InstructionType::MIN:
+            case InstructionType::MINU:
+            case InstructionType::MAX:
+            case InstructionType::MAXU:
+            case InstructionType::SEXT_B:
+            case InstructionType::SEXT_H:
+            case InstructionType::ZEXT_H:
+            case InstructionType::ROL:
+            case InstructionType::ROR:
+            case InstructionType::RORI:
+            case InstructionType::ORC_B:
+            case InstructionType::REV8:
+
+            case InstructionType::FLW:
+            case InstructionType::FSW:
+            case InstructionType::FMV_X_W:
+            case InstructionType::FMV_W_X:
+            case InstructionType::FADD_S:
+            case InstructionType::FSUB_S:
+            case InstructionType::FMUL_S:
+            case InstructionType::FDIV_S:
+            case InstructionType::FSQRT_S:
+            case InstructionType::FMADD_S:
+            case InstructionType::FMSUB_S:
+            case InstructionType::FNMSUB_S:
+            case InstructionType::FNMADD_S:
+            case InstructionType::FSGNJ_S:
+            case InstructionType::FSGNJN_S:
+            case InstructionType::FSGNJX_S:
+            case InstructionType::FMIN_S:
+            case InstructionType::FMAX_S:
+            case InstructionType::FCVT_W_S:
+            case InstructionType::FCVT_WU_S:
+            case InstructionType::FCVT_S_W:
+            case InstructionType::FCVT_S_WU:
+            case InstructionType::FEQ_S:
+            case InstructionType::FLT_S:
+            case InstructionType::FLE_S:
+            case InstructionType::FCLASS_S:
+
+            case InstructionType::CSRRW:
+            case InstructionType::CSRRS:
+            case InstructionType::CSRRC:
+            case InstructionType::CSRRWI:
+            case InstructionType::CSRRSI:
+            case InstructionType::CSRRCI:
+                throw std::runtime_error(std::format("Instruction not implemented: {}", get_instr_name(i)));
+
             // --- Arithmetic R-Type ---
             case InstructionType::ADD:
                 write_reg(i.rd, read_reg(i.rs1) + read_reg(i.rs2));

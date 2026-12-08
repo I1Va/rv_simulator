@@ -9,7 +9,6 @@ std::string get_config_str(rv::Config &config) {
     ss << "========================================\n"
         << " Simulation Configuration:\n"
         << "----------------------------------------\n"
-        << "  ISA Model    : " << config.isa << "\n"
         << "  ELF Path     : " << (config.elf_path.empty() ? "None" : config.elf_path) << "\n"
         << "  Init State   : " << (config.init_state_path.empty() ? "Disabled" : config.init_state_path) << "\n"
         << "  Step Limit   : " << config.steps << "\n"
@@ -23,7 +22,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> guest_args;
     bool trace = false;
     bool disable_logs = false;
-    CLI::App app{"RISC-V RV32I Simulator"};
+    CLI::App app{"RISC-V RV32 Simulator"};
     app.positionals_at_end();
     app.footer("Place simulator options before the ELF path. All arguments after the ELF path are passed to the guest.");
 
@@ -31,8 +30,6 @@ int main(int argc, char* argv[]) {
        ->required()
        ->check(CLI::ExistingFile);
     app.add_option("args", guest_args, "Arguments for the guest program");
-
-    app.add_option("--isa", config.isa, "Set ISA model (default: rv32i)");
 
     app.add_option("--steps,-s", config.steps, "Number of instructions to execute")
        ->capture_default_str();

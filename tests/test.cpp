@@ -4,7 +4,6 @@
 
 static const rv::Config config = 
 {
-    .isa = "rv32i",
     .elf_path = "",
     .init_state_path = "",
     .final_state_path = "",
@@ -89,6 +88,44 @@ TEST(Arithmetic, ADD) {
     
     sim.execute_instr(rv::ADD(X7, X5, X6));
     EXPECT_EQ(sim.read_reg(X7), 150);
+}
+
+TEST(Extensions, MulDecodesAndKeepsLowWord) {
+    rv::Decoder_RV32I decoder(config);
+    rv::Simulator sim(config);
+    sim.set_pc(0x10000);
+    sim.write_reg(X5, 0x80000001);
+    sim.write_reg(X6, 3);
+
+    const auto instruction = decoder.decode32(0x026283b3);
+    ASSERT_EQ(instruction.type, rv::InstructionType::MUL);
+    sim.execute_instr(instruction);
+
+    EXPECT_EQ(sim.read_reg(X7), 0x80000003u);
+    EXPECT_EQ(sim.pc(), 0x10004u);
+}
+
+TEST(Extensions, FusedStubKeepsPcAndReportsTheMnemonic) {
+    rv::Decoder_RV32I decoder(config);
+    rv::Simulator sim(config);
+    sim.set_pc(0x10000);
+
+    const auto instruction = decoder.decode32(0x205131c3);
+    ASSERT_EQ(instruction.type, rv::InstructionType::FMADD_S);
+    EXPECT_EQ(instruction.rs3, 4);
+    EXPECT_EQ(instruction.rm, 3);
+    EXPECT_EQ(rv::get_instr_name(instruction), "fmadd.s");
+    EXPECT_EQ(rv::get_instr_operands(instruction), "f3, f2, f5, f4, rup");
+    EXPECT_THROW(sim.execute_instr(instruction), std::runtime_error);
+    EXPECT_EQ(sim.pc(), 0x10000u);
+    EXPECT_THROW(decoder.decode32(0x205151c3), rv::IllegalInstruction32);
+}
+
+TEST(Extensions, DecoderRecognizesZbbAndZicsrWithoutConfiguration) {
+    rv::Decoder_RV32I decoder(config);
+    EXPECT_EQ(decoder.decode32(0x60029393).type, rv::InstructionType::CLZ);
+    EXPECT_EQ(decoder.decode32(0x00359573).type, rv::InstructionType::CSRRW);
+    EXPECT_THROW(decoder.decode32(0x0035c573), rv::IllegalInstruction32);
 }
 
 TEST(Arithmetic, SUB) {

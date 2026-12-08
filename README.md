@@ -2,6 +2,8 @@
 
 This is a lightweight **RV32I (32-bit RISC-V Integer)** instruction set simulator. Designed for educational purposes, it features a QEMU-style execution log and supports pseudo-instructions (e.g., `li`, `mv`, `j`) to improve disassembly readability.
 
+Every run recognizes `M`, `F`, `Zbb`, and `Zicsr` encodings. `mul` executes, and the remaining extension instructions report that they are unimplemented.
+
 ### Key Features
 
 * **Comprehensive RV32I Support:** Implements the standard base integer instruction set (excluding `ebreak`, `ecall`, and `fence.i`).
@@ -111,7 +113,6 @@ Snippy also supports **`--trace-log=<file>`** for its own execution-log redirect
 | `--disable-logs` | Disable simulator logs, including in interactive mode. |
 | `-i, --init_state <path>` | Load initial PC and registers from a hex state file. |
 | `-f, --final_state <path>` | Save machine state to a file after simulation finishes. |
-| `--isa=<model>` | Set the ISA model (default: `rv32i`). |
 | `--help, -h` | Show usage information. |
 
 ---
@@ -160,7 +161,6 @@ Starting simulation:
 ========================================
  Simulation Configuration:
 ----------------------------------------
-  ISA Model    : rv32i
   ELF Path     : examples/sum.elf
   Init State   : examples/initial_state
   Step Limit   : 10

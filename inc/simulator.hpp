@@ -22,14 +22,8 @@ class Simulator {
     std::unique_ptr<ICPU> cpu_;
     std::unique_ptr<IMEM> mem_;
 public:
-    Simulator(const Config &config): config_(config) {
-        if (config_.isa == "rv32i") {
-            cpu_ = std::make_unique<CPU_RV32I>(config);
-            mem_ = std::make_unique<MEM32>();
-        } else {
-            throw std::runtime_error("Unknown ISA configuration");
-        }
-    }
+    Simulator(const Config &config)
+        : config_(config), cpu_(std::make_unique<CPU_RV32I>(config)), mem_(std::make_unique<MEM32>()) {}
 
     int load_initial_state(const std::string_view init_state_path) {
         std::ifstream file(init_state_path.data());

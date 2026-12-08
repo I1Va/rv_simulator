@@ -100,7 +100,6 @@ RVMState *rvm_modelCreate(const RVMConfig *config) {
 
   rv::Config simConfig{};
   simConfig.logs_disabled = true;
-  simConfig.isa = "rv32i";
   auto state = std::make_unique<RVMState>();
   state->config = *config;
   state->mem = std::make_unique<rv::MEM32>();
