@@ -2,6 +2,7 @@
 #include <vector>
 #include <string>
 #include <cstdint>
+#include <limits>
 
 namespace rv
 {
@@ -28,6 +29,32 @@ enum Reg : uint8_t {
 };
 
 const static inline uint32_t PAGE_SIZE = 0x1000;
+inline constexpr unsigned byte_bits = std::numeric_limits<uint8_t>::digits;
+inline constexpr unsigned rv32_word_bits = std::numeric_limits<uint32_t>::digits;
+inline constexpr int32_t instruction_bytes = sizeof(uint32_t);
+inline constexpr unsigned instruction_alignment = instruction_bytes;
+inline constexpr unsigned integer_register_count = x31 + 1;
+inline constexpr unsigned floating_register_count = 32;
+inline constexpr unsigned pc_register_index = integer_register_count;
+inline constexpr unsigned shift_amount_mask = rv32_word_bits - 1;
+inline constexpr unsigned hex_digits_per_word = sizeof(uint32_t) * 2;
+inline constexpr unsigned byte_mask = std::numeric_limits<uint8_t>::max();
+
+inline constexpr uint16_t csr_fflags = 0x001;
+inline constexpr uint16_t csr_frm = 0x002;
+inline constexpr uint16_t csr_fcsr = 0x003;
+inline constexpr unsigned fp_flags_mask = 0x1f;
+inline constexpr unsigned fp_rounding_mode_mask = 0x07;
+inline constexpr unsigned fp_rounding_mode_shift = 5;
+inline constexpr unsigned fp_dynamic_rounding = 7;
+inline constexpr unsigned fp_max_static_rounding = 4;
+inline constexpr unsigned fp_control_status_mask = fp_flags_mask | (fp_rounding_mode_mask << fp_rounding_mode_shift);
+
+enum : uint32_t {
+    syscall_read = 63,
+    syscall_write = 64,
+    syscall_exit = 93,
+};
 
 struct Config {
     std::string elf_path = "";

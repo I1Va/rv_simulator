@@ -105,7 +105,7 @@ TEST(Extensions, MulDecodesAndKeepsLowWord) {
     EXPECT_EQ(sim.pc(), 0x10004u);
 }
 
-TEST(Extensions, FusedStubKeepsPcAndReportsTheMnemonic) {
+TEST(Extensions, FusedMultiplyAddDecodesAndRoundsOnce) {
     rv::Decoder_RV32I decoder(config);
     rv::Simulator sim(config);
     sim.set_pc(0x10000);
@@ -116,9 +116,64 @@ TEST(Extensions, FusedStubKeepsPcAndReportsTheMnemonic) {
     EXPECT_EQ(instruction.rm, 3);
     EXPECT_EQ(rv::get_instr_name(instruction), "fmadd.s");
     EXPECT_EQ(rv::get_instr_operands(instruction), "f3, f2, f5, f4, rup");
-    EXPECT_THROW(sim.execute_instr(instruction), std::runtime_error);
-    EXPECT_EQ(sim.pc(), 0x10000u);
+    using IT = rv::InstructionType;
+    sim.write_reg(X5, 0x3f800001);
+    sim.execute_instr({.type = IT::FMV_W_X, .rd = 2, .rs1 = X5});
+    sim.write_reg(X5, 0x3f7ffffe);
+    sim.execute_instr({.type = IT::FMV_W_X, .rd = 5, .rs1 = X5});
+    sim.write_reg(X5, 0xbf800000);
+    sim.execute_instr({.type = IT::FMV_W_X, .rd = 4, .rs1 = X5});
+
+    sim.execute_instr(instruction);
+    EXPECT_EQ(sim.pc(), 0x10010u);
+    sim.execute_instr({.type = IT::FMV_X_W, .rd = X7, .rs1 = 3});
+    EXPECT_EQ(sim.read_reg(X7), 0xa8800000u);
     EXPECT_THROW(decoder.decode32(0x205151c3), rv::IllegalInstruction32);
+}
+
+TEST(Extensions, IntegerDivisionReturnsArchitecturalEdgeResults) {
+    using IT = rv::InstructionType;
+    auto sim = create_sim();
+    sim.write_reg(X5, 0x80000000);
+    sim.write_reg(X6, 0xffffffff);
+    sim.execute_instr({.type = IT::DIV, .rd = X7, .rs1 = X5, .rs2 = X6});
+    EXPECT_EQ(sim.read_reg(X7), 0x80000000u);
+    sim.execute_instr({.type = IT::REM, .rd = X7, .rs1 = X5, .rs2 = X6});
+    EXPECT_EQ(sim.read_reg(X7), 0u);
+    sim.execute_instr({.type = IT::DIV, .rd = X7, .rs1 = X5, .rs2 = X0});
+    EXPECT_EQ(sim.read_reg(X7), 0xffffffffu);
+    sim.execute_instr({.type = IT::REMU, .rd = X7, .rs1 = X5, .rs2 = X0});
+    EXPECT_EQ(sim.read_reg(X7), 0x80000000u);
+}
+
+TEST(Extensions, FloatingCsrSetsDynamicRoundingAndAccruesFlags) {
+    using IT = rv::InstructionType;
+    auto sim = create_sim();
+    sim.execute_instr({.type = IT::CSRRWI, .imm = 3, .csr = 0x002});
+    sim.write_reg(X5, 16777217);
+    sim.execute_instr({.type = IT::FCVT_S_W, .rd = 0, .rs1 = X5, .rm = 7});
+    sim.execute_instr({.type = IT::FMV_X_W, .rd = X7, .rs1 = 0});
+    EXPECT_EQ(sim.read_reg(X7), 0x4b800001u);
+    sim.execute_instr({.type = IT::FDIV_S, .rd = 1, .rs1 = 0, .rs2 = 2, .rm = 7});
+    sim.execute_instr({.type = IT::CSRRS, .rd = X7, .csr = 0x003});
+    EXPECT_EQ(sim.read_reg(X7), 0x69u);
+    sim.execute_instr({.type = IT::CSRRCI, .imm = 8, .csr = 0x001});
+    sim.execute_instr({.type = IT::CSRRS, .rd = X7, .csr = 0x003});
+    EXPECT_EQ(sim.read_reg(X7), 0x61u);
+}
+
+TEST(Extensions, FloatingUnderflowSetsFlags) {
+    using IT = rv::InstructionType;
+    const auto result = rv::execute_floating(IT::FMUL_S, 0, 0x00000001, 0x3f000000, 0);
+    EXPECT_EQ(result.bits, 0u);
+    EXPECT_EQ(result.flags, 3u);
+}
+
+TEST(Extensions, FloatingFusedInvalidProductSignalsWithQuietNaN) {
+    const auto result = rv::execute_floating(rv::InstructionType::FMADD_S, 0,
+                                             0, 0x7f800000, 0x7fc00000);
+    EXPECT_EQ(result.bits, 0x7fc00000u);
+    EXPECT_EQ(result.flags, 16u);
 }
 
 TEST(Extensions, DecoderRecognizesZbbAndZicsrWithoutConfiguration) {

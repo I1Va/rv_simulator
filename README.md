@@ -2,7 +2,7 @@
 
 This is a lightweight **RV32I (32-bit RISC-V Integer)** instruction set simulator. Designed for educational purposes, it features a QEMU-style execution log and supports pseudo-instructions (e.g., `li`, `mv`, `j`) to improve disassembly readability.
 
-Every run recognizes `M`, `F`, `Zbb`, and `Zicsr` encodings. `mul` executes, and the remaining extension instructions report that they are unimplemented.
+The simulator executes `M` and `Zbb` instructions and uses native C++ `float` for `F`. Floating-point rounding and exception flags follow the host. The rounding modes are nearest-even, toward zero, down, and up. `Zicsr` provides access to the floating-point CSRs.
 
 ### Key Features
 
