@@ -16,6 +16,24 @@ enum class InstructionType {
     SRA,
     OR,
     AND,
+    MUL,
+    MULH,
+    MULHSU,
+    MULHU,
+    DIV,
+    DIVU,
+    REM,
+    REMU,
+    ANDN,
+    ORN,
+    XNOR,
+    MIN,
+    MINU,
+    MAX,
+    MAXU,
+    ZEXT_H,
+    ROL,
+    ROR,
 
     // --- Arithmetic I-Type ---
     ADDI,
@@ -27,6 +45,14 @@ enum class InstructionType {
     SLLI,
     SRLI,
     SRAI,
+    CLZ,
+    CTZ,
+    CPOP,
+    SEXT_B,
+    SEXT_H,
+    RORI,
+    ORC_B,
+    REV8,
 
     // --- Loads & Stores ---
     LB,
@@ -37,6 +63,8 @@ enum class InstructionType {
     SB,
     SH,
     SW,
+    FLW,
+    FSW,
 
     // --- Control Flow ---
     BEQ,
@@ -53,20 +81,55 @@ enum class InstructionType {
     AUIPC,
     ECALL,
     EBREAK,
+    CSRRW,
+    CSRRS,
+    CSRRC,
+    CSRRWI,
+    CSRRSI,
+    CSRRCI,
 
     // --- Pseudo Instructions ---
     LI,
 
     // --- Synchronization ---
     FENCE,
-    FENCE_I
+    FENCE_I,
+
+    // --- Single-Precision Floating Point ---
+    FMV_X_W,
+    FMV_W_X,
+    FADD_S,
+    FSUB_S,
+    FMUL_S,
+    FDIV_S,
+    FSQRT_S,
+    FMADD_S,
+    FMSUB_S,
+    FNMSUB_S,
+    FNMADD_S,
+    FSGNJ_S,
+    FSGNJN_S,
+    FSGNJX_S,
+    FMIN_S,
+    FMAX_S,
+    FCVT_W_S,
+    FCVT_WU_S,
+    FCVT_S_W,
+    FCVT_S_WU,
+    FEQ_S,
+    FLT_S,
+    FLE_S,
+    FCLASS_S
 };
 
 struct Instruction {
     InstructionType type;
-    uint8_t rd, rs1, rs2;
-    uint8_t shamt;
-    int32_t imm;
+    uint8_t rd = 0, rs1 = 0, rs2 = 0;
+    uint8_t shamt = 0;
+    int32_t imm = 0;
+    uint8_t rs3 = 0;
+    uint8_t rm = 0;
+    uint16_t csr = 0;
 };
 
 #define R_TYPE_CONSTRUCTOR(Name) \
@@ -169,7 +232,7 @@ inline Instruction FENCE() {
 }
 
 
-std::string get_instr_name(Instruction &instr);
-std::string get_instr_operands(Instruction &instr);
+std::string get_instr_name(const Instruction &instr);
+std::string get_instr_operands(const Instruction &instr);
 
 } // namspace rv
