@@ -4,6 +4,7 @@ docker rm -f rv_tools_image_cont_example >/dev/null 2>&1 || true
 
 # Ensure we use the current user's name if the env var isn't set
 CURRENT_USER=${USER:-$(whoami)}
+CONTAINER_NOFILE_LIMIT=1024
 
 docker run \
    --interactive \
@@ -14,7 +15,7 @@ docker run \
    --env "USER_ID=$(id -u)" \
    --env "USER_NAME=$CURRENT_USER" \
    --mount type=bind,source="$(pwd)",target="$(pwd)" \
-   --ulimit nofile=1024:1024 \
+   --ulimit "nofile=$CONTAINER_NOFILE_LIMIT:$CONTAINER_NOFILE_LIMIT" \
    --workdir "$(pwd)" \
    --name rv_tools_image_cont_example \
    ghcr.io/riscv-technologies-lab/rv_tools_image:1.0.10

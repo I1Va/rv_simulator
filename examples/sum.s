@@ -1,8 +1,11 @@
+.equ SYS_EXIT, 93
+.equ SUM_UPPER_LIMIT, 10
+
 .section .text
 .globl _start
 
 _start:
-    li x5, 10       
+    li x5, SUM_UPPER_LIMIT
     li x6, 0        
     li x7, 1        
 
@@ -13,7 +16,7 @@ loop:
     j loop          
 
 end:
-    li a7, 93       
+    li a7, SYS_EXIT
     li a0, 0        
     ecall           
     
