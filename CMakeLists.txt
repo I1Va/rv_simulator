@@ -24,11 +24,19 @@ endif()
 add_executable(${PROJECT_NAME}  
     ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/instruction_impl.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/floating_point.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 
 add_subdirectory(snippy-plugin)
+set(floating_point_targets ${PROJECT_NAME})
 if (${BUILD_TESTS})
     add_subdirectory(tests)
+    list(APPEND floating_point_targets UnitTesting)
 endif()
+
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/floating_point.cpp
+    TARGET_DIRECTORY ${floating_point_targets}
+    PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:strict,-frounding-math>"
+)

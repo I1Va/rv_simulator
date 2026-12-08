@@ -6,11 +6,12 @@ include(GoogleTest)
 add_executable(UnitTesting 
     test.cpp 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/instruction_impl.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/floating_point.cpp
 )
 
 target_include_directories(UnitTesting PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../inc)
 target_include_directories(UnitTesting PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
-target_link_libraries(UnitTesting  PRIVATE GTest::gtest_main)
+target_link_libraries(UnitTesting PRIVATE GTest::gtest_main)
 
 gtest_discover_tests(UnitTesting)
 
